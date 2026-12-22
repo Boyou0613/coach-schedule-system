@@ -29,7 +29,7 @@
     }
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { margin: 0; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -37,9 +37,10 @@
     font-size: 16px;
     line-height: 1.6;
   }
-  .wrap { max-width: 460px; margin: 0 auto; padding: 48px 20px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .narrow { max-width: 460px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 700; }
-  h2 { font-size: 1.1rem; margin: 28px 0 8px; font-weight: 700; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; font-weight: 700; }
   p { margin: 0 0 12px; }
   .muted { color: var(--muted); }
   .panel {
@@ -50,20 +51,21 @@
     margin-top: 20px;
   }
   label { display: block; font-weight: 600; margin: 0 0 4px; }
-  input {
+  input, select {
     width: 100%;
     font: inherit;
     color: inherit;
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: 6px;
-    padding: 10px 12px;
-    margin-bottom: 16px;
+    padding: 9px 12px;
   }
-  input:focus-visible, button:focus-visible {
+  input:focus-visible, select:focus-visible, button:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
+  .field { margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; }
   button {
     font: inherit;
     font-weight: 600;
@@ -74,16 +76,10 @@
     background: var(--accent);
     color: var(--accent-ink);
   }
-  button.quiet {
-    background: transparent;
-    color: var(--ink);
-    border: 1px solid var(--line);
-  }
+  button.quiet { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   button:disabled { opacity: .6; cursor: default; }
   .error { color: var(--danger); min-height: 1.6em; margin: 0 0 12px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  ul.todo { padding-left: 1.2em; margin: 0; }
-  ul.todo li { margin-bottom: 6px; }
   .role-tag {
     display: inline-block;
     border: 1px solid var(--accent);
@@ -93,66 +89,104 @@
     font-size: .875rem;
     font-weight: 600;
   }
+  .list-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .list-head .field { margin: 0; min-width: 160px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; }
+  td select { padding: 5px 8px; min-width: 96px; }
+  .empty { padding: 16px 0 4px; color: var(--muted); }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <!-- 登入畫面 -->
-  <section id="login-view" hidden>
-    <h1>教練系統</h1>
-    <p class="muted">請用教練或主管帳號登入。</p>
-    <div class="panel">
+<!-- 登入畫面 -->
+<div class="wrap narrow" id="login-view" hidden>
+  <h1>教練系統</h1>
+  <p class="muted">請用教練或主管帳號登入。</p>
+  <div class="panel">
+    <div class="field">
       <label for="email">電子信箱</label>
       <input id="email" type="email" autocomplete="username" inputmode="email">
+    </div>
+    <div class="field">
       <label for="password">密碼</label>
       <input id="password" type="password" autocomplete="current-password">
-      <p id="login-error" class="error" role="alert"></p>
-      <button id="login-btn" type="button">登入</button>
     </div>
-  </section>
-
-  <!-- 登入後畫面（依角色顯示不同內容） -->
-  <section id="app-view" hidden>
-    <div class="topbar">
-      <div>
-        <h1 id="who"></h1>
-        <span id="role-tag" class="role-tag"></span>
-      </div>
-      <button id="logout-btn" type="button" class="quiet">登出</button>
-    </div>
-
-    <div id="coach-area" class="panel" hidden>
-      <h2 style="margin-top:0">教練功能</h2>
-      <ul class="todo">
-        <li>體驗課紀錄（新增、修改自己的）</li>
-        <li>自己的上課時數</li>
-        <li>自己的體驗數與成功率</li>
-      </ul>
-    </div>
-
-    <div id="manager-area" class="panel" hidden>
-      <h2 style="margin-top:0">主管功能</h2>
-      <ul class="todo">
-        <li>全體教練的體驗數、成功率、上課時數</li>
-        <li>班表匯入</li>
-        <li>教練帳號管理</li>
-      </ul>
-    </div>
-
-    <div class="panel">
-      <h2 style="margin-top:0">共用功能</h2>
-      <ul class="todo">
-        <li>即時狀態：誰在值班、上課、團課，以及在哪間店</li>
-      </ul>
-    </div>
-
-    <p class="muted" style="margin-top:20px">這些功能還在建置中，目前先確認登入與角色判斷是否正確。</p>
-  </section>
-
-  <p id="fatal" class="error" role="alert" hidden></p>
+    <p id="login-error" class="error" role="alert"></p>
+    <button id="login-btn" type="button">登入</button>
+  </div>
 </div>
+
+<!-- 登入後畫面（依角色顯示不同內容） -->
+<div class="wrap" id="app-view" hidden>
+  <div class="topbar">
+    <div>
+      <h1 id="who"></h1>
+      <span id="role-tag" class="role-tag"></span>
+    </div>
+    <button id="logout-btn" type="button" class="quiet">登出</button>
+  </div>
+
+  <!-- 教練專用：新增體驗課 -->
+  <div id="coach-form" class="panel" hidden>
+    <h2>新增體驗課</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="f-date">日期</label>
+        <input id="f-date" type="date">
+      </div>
+      <div class="field">
+        <label for="f-time">開始時間</label>
+        <input id="f-time" type="time">
+      </div>
+      <div class="field">
+        <label for="f-duration">時長</label>
+        <select id="f-duration">
+          <option value="30">30 分鐘</option>
+          <option value="45">45 分鐘</option>
+          <option value="60" selected>60 分鐘</option>
+          <option value="90">90 分鐘</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-code">體驗者代號</label>
+        <input id="f-code" type="text" maxlength="20" placeholder="不要填全名或電話">
+      </div>
+      <div class="field">
+        <label for="f-result">結果</label>
+        <select id="f-result"></select>
+      </div>
+    </div>
+    <p id="form-error" class="error" role="alert"></p>
+    <button id="add-btn" type="button">新增</button>
+  </div>
+
+  <!-- 共用：體驗課清單（教練只看到自己的，主管看到全部，由資料庫決定） -->
+  <div class="panel">
+    <div class="list-head">
+      <h2 id="list-title" style="margin:0"></h2>
+      <div class="field">
+        <label for="month">月份</label>
+        <input id="month" type="month">
+      </div>
+    </div>
+    <p id="list-error" class="error" role="alert"></p>
+    <div class="scroll">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="empty" hidden>這個月還沒有體驗課紀錄。</p>
+  </div>
+
+  <p class="muted" style="margin-top:20px">統計、班表匯入與即時狀態還在建置中。</p>
+</div>
+
+<p id="fatal" class="error" role="alert" hidden style="padding:20px"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -161,9 +195,31 @@
   const SUPABASE_URL = "https://gpcpmrkyuiwvoipwimbl.supabase.co";
   const SUPABASE_KEY = "sb_publishable_pKqPwUks0SZqfkLA7m1CqQ_rr58Y5hH";
 
+  const RESULTS = {
+    pending: "待上課",
+    considering: "考慮中",
+    won: "成交",
+    lost: "未成交",
+    no_show: "未到"
+  };
+
   const $ = (id) => document.getElementById(id);
   const loginView = $("login-view");
   const appView = $("app-view");
+  let me = null; // { id, name, role }
+
+  function todayStr() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  function cell(text) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    return td;
+  }
 
   if (!window.supabase) {
     $("fatal").textContent = "無法載入登入元件，請檢查網路後重新整理。";
@@ -172,6 +228,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     function showLogin(message) {
+      me = null;
       appView.hidden = true;
       loginView.hidden = false;
       $("login-error").textContent = message || "";
@@ -197,12 +254,17 @@
         return;
       }
 
-      $("who").textContent = data.name;
-      $("role-tag").textContent = data.role === "manager" ? "主管" : "教練";
-      $("coach-area").hidden = data.role !== "coach";
-      $("manager-area").hidden = data.role !== "manager";
+      me = { id: user.id, name: data.name, role: data.role };
+      $("who").textContent = me.name;
+      $("role-tag").textContent = me.role === "manager" ? "主管" : "教練";
+      $("coach-form").hidden = me.role !== "coach";
+      $("list-title").textContent = me.role === "manager" ? "全部教練的體驗課" : "我的體驗課";
+      if (!$("month").value) $("month").value = todayStr().slice(0, 7);
+      $("f-date").value = todayStr();
+
       loginView.hidden = true;
       appView.hidden = false;
+      await loadSessions();
     }
 
     async function login() {
@@ -224,12 +286,151 @@
       await showApp(data.user);
     }
 
+    // 取得所選月份的起訖（含起日、不含下個月 1 日）
+    function monthRange() {
+      const [y, m] = $("month").value.split("-").map(Number);
+      const from = y + "-" + String(m).padStart(2, "0") + "-01";
+      const ny = m === 12 ? y + 1 : y;
+      const nm = m === 12 ? 1 : m + 1;
+      const to = ny + "-" + String(nm).padStart(2, "0") + "-01";
+      return { from, to };
+    }
+
+    async function loadSessions() {
+      $("list-error").textContent = "";
+      if (!$("month").value) return;
+      const { from, to } = monthRange();
+
+      // 這裡沒有寫「只要我的」。教練只拿到自己的，是資料庫的權限規則決定的。
+      const { data: rows, error } = await db
+        .from("trial_sessions")
+        .select("*")
+        .gte("session_date", from)
+        .lt("session_date", to)
+        .order("session_date", { ascending: false })
+        .order("start_time", { ascending: false });
+
+      if (error) {
+        $("list-error").textContent = "讀取失敗（" + (error.code || "無代碼") + "）：" + error.message;
+        return;
+      }
+
+      let names = {};
+      if (me.role === "manager") {
+        const { data: profs } = await db.from("profiles").select("id, name");
+        (profs || []).forEach((p) => { names[p.id] = p.name; });
+      }
+
+      renderTable(rows || [], names);
+    }
+
+    function renderTable(rows, names) {
+      const isManager = me.role === "manager";
+      const thead = $("thead");
+      const tbody = $("tbody");
+      thead.replaceChildren();
+      tbody.replaceChildren();
+
+      const headRow = document.createElement("tr");
+      const heads = isManager
+        ? ["日期", "時間", "教練", "代號", "時長", "結果"]
+        : ["日期", "時間", "代號", "時長", "結果"];
+      heads.forEach((h) => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+
+      $("empty").hidden = rows.length > 0;
+
+      rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(r.session_date));
+        tr.appendChild(cell(r.start_time.slice(0, 5)));
+        if (isManager) tr.appendChild(cell(names[r.coach_id] || "未知教練"));
+        tr.appendChild(cell(r.client_code));
+        tr.appendChild(cell(r.duration_min + " 分"));
+
+        const td = document.createElement("td");
+        if (isManager) {
+          td.textContent = RESULTS[r.result] || r.result;
+        } else {
+          const sel = document.createElement("select");
+          sel.setAttribute("aria-label", "修改結果");
+          Object.keys(RESULTS).forEach((k) => {
+            const o = document.createElement("option");
+            o.value = k;
+            o.textContent = RESULTS[k];
+            if (k === r.result) o.selected = true;
+            sel.appendChild(o);
+          });
+          sel.addEventListener("change", async () => {
+            sel.disabled = true;
+            const { error } = await db
+              .from("trial_sessions")
+              .update({ result: sel.value })
+              .eq("id", r.id);
+            sel.disabled = false;
+            $("list-error").textContent = error
+              ? "修改失敗（" + (error.code || "無代碼") + "）：" + error.message
+              : "";
+            if (error) await loadSessions();
+          });
+          td.appendChild(sel);
+        }
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function addSession() {
+      const date = $("f-date").value;
+      const time = $("f-time").value;
+      const code = $("f-code").value.trim();
+      if (!date || !time || !code) {
+        $("form-error").textContent = "請填寫日期、開始時間和體驗者代號。";
+        return;
+      }
+      const btn = $("add-btn");
+      btn.disabled = true;
+      $("form-error").textContent = "";
+
+      // 沒有傳 coach_id：資料庫會自動填入登入者本人。
+      const { error } = await db.from("trial_sessions").insert({
+        session_date: date,
+        start_time: time,
+        duration_min: Number($("f-duration").value),
+        client_code: code,
+        result: $("f-result").value
+      });
+      btn.disabled = false;
+
+      if (error) {
+        $("form-error").textContent = "新增失敗（" + (error.code || "無代碼") + "）：" + error.message;
+        return;
+      }
+      $("f-code").value = "";
+      $("month").value = date.slice(0, 7);
+      await loadSessions();
+    }
+
+    // 結果下拉選單的選項
+    Object.keys(RESULTS).forEach((k) => {
+      const o = document.createElement("option");
+      o.value = k;
+      o.textContent = RESULTS[k];
+      $("f-result").appendChild(o);
+    });
+
     $("login-btn").addEventListener("click", login);
     $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
     $("logout-btn").addEventListener("click", async () => {
       await db.auth.signOut();
       showLogin();
     });
+    $("add-btn").addEventListener("click", addSession);
+    $("month").addEventListener("change", loadSessions);
 
     // 重新整理頁面時，若還在登入狀態就直接進入對應畫面
     db.auth.getSession().then(({ data }) => {
