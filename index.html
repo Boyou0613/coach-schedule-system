@@ -37,7 +37,7 @@
     font-size: 16px;
     line-height: 1.6;
   }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }
   .narrow { max-width: 460px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 700; }
   h2 { font-size: 1.1rem; margin: 0 0 12px; font-weight: 700; }
@@ -89,12 +89,13 @@
     font-size: .875rem;
     font-weight: 600;
   }
-  .list-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .list-head .field { margin: 0; min-width: 160px; }
+  .month-bar { display: flex; align-items: end; gap: 12px; margin-top: 20px; }
+  .month-bar .field { margin: 0; min-width: 180px; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
   td select { padding: 5px 8px; min-width: 96px; }
   .empty { padding: 16px 0 4px; color: var(--muted); }
   [hidden] { display: none !important; }
@@ -130,8 +131,28 @@
     <button id="logout-btn" type="button" class="quiet">登出</button>
   </div>
 
+  <div class="month-bar">
+    <div class="field">
+      <label for="month">月份</label>
+      <input id="month" type="month">
+    </div>
+  </div>
+
+  <!-- 共用元件：統計。教練只會拿到自己的一列，主管拿到全部教練，由資料庫決定。 -->
+  <div class="panel">
+    <h2 id="stats-title"></h2>
+    <p id="stats-error" class="error" role="alert"></p>
+    <div class="scroll">
+      <table>
+        <thead id="stats-head"></thead>
+        <tbody id="stats-body"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin:12px 0 0;font-size:.9rem">成功率＝成交數 ÷ 到場數。上課時數含已到場的體驗課，不含團課與已取消的課。</p>
+  </div>
+
   <!-- 教練專用：新增體驗課 -->
-  <div id="coach-form" class="panel" hidden>
+  <div id="coach-trial-form" class="panel" hidden>
     <h2>新增體驗課</h2>
     <div class="grid">
       <div class="field">
@@ -152,6 +173,10 @@
         </select>
       </div>
       <div class="field">
+        <label for="f-store">店別</label>
+        <select id="f-store"></select>
+      </div>
+      <div class="field">
         <label for="f-code">體驗者代號</label>
         <input id="f-code" type="text" maxlength="20" placeholder="不要填全名或電話">
       </div>
@@ -164,15 +189,9 @@
     <button id="add-btn" type="button">新增</button>
   </div>
 
-  <!-- 共用：體驗課清單（教練只看到自己的，主管看到全部，由資料庫決定） -->
+  <!-- 體驗課清單：教練只看到自己的，主管看到全部 -->
   <div class="panel">
-    <div class="list-head">
-      <h2 id="list-title" style="margin:0"></h2>
-      <div class="field">
-        <label for="month">月份</label>
-        <input id="month" type="month">
-      </div>
-    </div>
+    <h2 id="list-title"></h2>
     <p id="list-error" class="error" role="alert"></p>
     <div class="scroll">
       <table>
@@ -183,7 +202,53 @@
     <p id="empty" class="empty" hidden>這個月還沒有體驗課紀錄。</p>
   </div>
 
-  <p class="muted" style="margin-top:20px">統計、班表匯入與即時狀態還在建置中。</p>
+  <!-- 教練專用：一般上課紀錄 -->
+  <div id="coach-class-area" hidden>
+    <div class="panel">
+      <h2>新增上課紀錄</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="c-date">日期</label>
+          <input id="c-date" type="date">
+        </div>
+        <div class="field">
+          <label for="c-time">開始時間</label>
+          <input id="c-time" type="time">
+        </div>
+        <div class="field">
+          <label for="c-duration">時長</label>
+          <select id="c-duration">
+            <option value="30">30 分鐘</option>
+            <option value="45">45 分鐘</option>
+            <option value="60" selected>60 分鐘</option>
+            <option value="90">90 分鐘</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="c-store">店別</label>
+          <select id="c-store"></select>
+        </div>
+      </div>
+      <p id="class-form-error" class="error" role="alert"></p>
+      <button id="class-add-btn" type="button">新增</button>
+    </div>
+
+    <div class="panel">
+      <h2>我的上課紀錄</h2>
+      <p id="class-list-error" class="error" role="alert"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>日期</th><th>時間</th><th>店別</th><th class="num">時長</th><th>狀態</th></tr>
+          </thead>
+          <tbody id="class-body"></tbody>
+        </table>
+      </div>
+      <p id="class-empty" class="empty" hidden>這個月還沒有上課紀錄。</p>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:20px">班表匯入與即時狀態還在建置中。</p>
 </div>
 
 <p id="fatal" class="error" role="alert" hidden style="padding:20px"></p>
@@ -202,6 +267,7 @@
     lost: "未成交",
     no_show: "未到"
   };
+  const STORES = { banqiao: "板橋", nangang: "南港" };
 
   const $ = (id) => document.getElementById(id);
   const loginView = $("login-view");
@@ -215,10 +281,35 @@
     return d.getFullYear() + "-" + m + "-" + day;
   }
 
-  function cell(text) {
+  function cell(text, cls) {
     const td = document.createElement("td");
     td.textContent = text;
+    if (cls) td.className = cls;
     return td;
+  }
+
+  function headRow(labels, numFrom) {
+    const tr = document.createElement("tr");
+    labels.forEach((h, i) => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      if (numFrom !== undefined && i >= numFrom) th.className = "num";
+      tr.appendChild(th);
+    });
+    return tr;
+  }
+
+  function fillOptions(sel, map) {
+    Object.keys(map).forEach((k) => {
+      const o = document.createElement("option");
+      o.value = k;
+      o.textContent = map[k];
+      sel.appendChild(o);
+    });
+  }
+
+  function errText(prefix, error) {
+    return prefix + "（" + (error.code || "無代碼") + "）：" + error.message;
   }
 
   if (!window.supabase) {
@@ -245,7 +336,7 @@
 
       if (error) {
         await db.auth.signOut();
-        showLogin("讀取角色失敗（" + (error.code || "無代碼") + "）：" + error.message);
+        showLogin(errText("讀取角色失敗", error));
         return;
       }
       if (!data) {
@@ -255,16 +346,20 @@
       }
 
       me = { id: user.id, name: data.name, role: data.role };
+      const isManager = me.role === "manager";
       $("who").textContent = me.name;
-      $("role-tag").textContent = me.role === "manager" ? "主管" : "教練";
-      $("coach-form").hidden = me.role !== "coach";
-      $("list-title").textContent = me.role === "manager" ? "全部教練的體驗課" : "我的體驗課";
+      $("role-tag").textContent = isManager ? "主管" : "教練";
+      $("coach-trial-form").hidden = isManager;
+      $("coach-class-area").hidden = isManager;
+      $("stats-title").textContent = isManager ? "各教練本月統計" : "我的本月統計";
+      $("list-title").textContent = isManager ? "全部教練的體驗課" : "我的體驗課";
       if (!$("month").value) $("month").value = todayStr().slice(0, 7);
       $("f-date").value = todayStr();
+      $("c-date").value = todayStr();
 
       loginView.hidden = true;
       appView.hidden = false;
-      await loadSessions();
+      await loadAll();
     }
 
     async function login() {
@@ -296,9 +391,73 @@
       return { from, to };
     }
 
+    async function loadAll() {
+      if (!$("month").value || !me) return;
+      await Promise.all([
+        loadStats(),
+        loadSessions(),
+        me.role === "coach" ? loadClasses() : Promise.resolve()
+      ]);
+    }
+
+    // ---------- 統計（由資料庫的視圖算好） ----------
+    async function loadStats() {
+      $("stats-error").textContent = "";
+      const { from } = monthRange();
+
+      const { data: stats, error } = await db
+        .from("coach_monthly_stats")
+        .select("*")
+        .eq("month", from);
+      if (error) {
+        $("stats-error").textContent = errText("讀取統計失敗", error);
+        return;
+      }
+
+      // 沒有任何紀錄的教練也要列出來，所以先拿教練名單
+      let coaches = [];
+      if (me.role === "manager") {
+        const { data: profs, error: pe } = await db
+          .from("profiles")
+          .select("id, name, role");
+        if (pe) {
+          $("stats-error").textContent = errText("讀取教練名單失敗", pe);
+          return;
+        }
+        coaches = (profs || []).filter((p) => p.role === "coach");
+      } else {
+        coaches = [{ id: me.id, name: me.name }];
+      }
+      coaches.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+
+      const byCoach = {};
+      (stats || []).forEach((s) => { byCoach[s.coach_id] = s; });
+
+      const isManager = me.role === "manager";
+      const labels = (isManager ? ["教練"] : []).concat(["體驗數", "到場數", "成交數", "成功率", "上課時數"]);
+      const head = $("stats-head");
+      const body = $("stats-body");
+      head.replaceChildren(headRow(labels, isManager ? 1 : 0));
+      body.replaceChildren();
+
+      coaches.forEach((c) => {
+        const s = byCoach[c.id] || { trials: 0, attended: 0, won: 0, teaching_minutes: 0 };
+        const rate = s.attended > 0 ? Math.round((s.won / s.attended) * 100) + "%" : "—";
+        const hours = (s.teaching_minutes / 60).toFixed(1);
+        const tr = document.createElement("tr");
+        if (isManager) tr.appendChild(cell(c.name));
+        tr.appendChild(cell(s.trials, "num"));
+        tr.appendChild(cell(s.attended, "num"));
+        tr.appendChild(cell(s.won, "num"));
+        tr.appendChild(cell(rate, "num"));
+        tr.appendChild(cell(hours + " 小時", "num"));
+        body.appendChild(tr);
+      });
+    }
+
+    // ---------- 體驗課清單 ----------
     async function loadSessions() {
       $("list-error").textContent = "";
-      if (!$("month").value) return;
       const { from, to } = monthRange();
 
       // 這裡沒有寫「只要我的」。教練只拿到自己的，是資料庫的權限規則決定的。
@@ -311,7 +470,7 @@
         .order("start_time", { ascending: false });
 
       if (error) {
-        $("list-error").textContent = "讀取失敗（" + (error.code || "無代碼") + "）：" + error.message;
+        $("list-error").textContent = errText("讀取失敗", error);
         return;
       }
 
@@ -320,28 +479,18 @@
         const { data: profs } = await db.from("profiles").select("id, name");
         (profs || []).forEach((p) => { names[p.id] = p.name; });
       }
-
       renderTable(rows || [], names);
     }
 
     function renderTable(rows, names) {
       const isManager = me.role === "manager";
-      const thead = $("thead");
       const tbody = $("tbody");
-      thead.replaceChildren();
+      $("thead").replaceChildren(headRow(
+        isManager
+          ? ["日期", "時間", "教練", "店別", "代號", "時長", "結果"]
+          : ["日期", "時間", "店別", "代號", "時長", "結果"]
+      ));
       tbody.replaceChildren();
-
-      const headRow = document.createElement("tr");
-      const heads = isManager
-        ? ["日期", "時間", "教練", "代號", "時長", "結果"]
-        : ["日期", "時間", "代號", "時長", "結果"];
-      heads.forEach((h) => {
-        const th = document.createElement("th");
-        th.textContent = h;
-        headRow.appendChild(th);
-      });
-      thead.appendChild(headRow);
-
       $("empty").hidden = rows.length > 0;
 
       rows.forEach((r) => {
@@ -349,6 +498,7 @@
         tr.appendChild(cell(r.session_date));
         tr.appendChild(cell(r.start_time.slice(0, 5)));
         if (isManager) tr.appendChild(cell(names[r.coach_id] || "未知教練"));
+        tr.appendChild(cell(STORES[r.store] || "—"));
         tr.appendChild(cell(r.client_code));
         tr.appendChild(cell(r.duration_min + " 分"));
 
@@ -358,13 +508,8 @@
         } else {
           const sel = document.createElement("select");
           sel.setAttribute("aria-label", "修改結果");
-          Object.keys(RESULTS).forEach((k) => {
-            const o = document.createElement("option");
-            o.value = k;
-            o.textContent = RESULTS[k];
-            if (k === r.result) o.selected = true;
-            sel.appendChild(o);
-          });
+          fillOptions(sel, RESULTS);
+          sel.value = r.result;
           sel.addEventListener("change", async () => {
             sel.disabled = true;
             const { error } = await db
@@ -372,10 +517,9 @@
               .update({ result: sel.value })
               .eq("id", r.id);
             sel.disabled = false;
-            $("list-error").textContent = error
-              ? "修改失敗（" + (error.code || "無代碼") + "）：" + error.message
-              : "";
+            $("list-error").textContent = error ? errText("修改失敗", error) : "";
             if (error) await loadSessions();
+            else await loadStats();
           });
           td.appendChild(sel);
         }
@@ -401,27 +545,99 @@
         session_date: date,
         start_time: time,
         duration_min: Number($("f-duration").value),
+        store: $("f-store").value,
         client_code: code,
         result: $("f-result").value
       });
       btn.disabled = false;
 
       if (error) {
-        $("form-error").textContent = "新增失敗（" + (error.code || "無代碼") + "）：" + error.message;
+        $("form-error").textContent = errText("新增失敗", error);
         return;
       }
       $("f-code").value = "";
       $("month").value = date.slice(0, 7);
-      await loadSessions();
+      await loadAll();
     }
 
-    // 結果下拉選單的選項
-    Object.keys(RESULTS).forEach((k) => {
-      const o = document.createElement("option");
-      o.value = k;
-      o.textContent = RESULTS[k];
-      $("f-result").appendChild(o);
-    });
+    // ---------- 一般上課紀錄（教練專用） ----------
+    async function loadClasses() {
+      $("class-list-error").textContent = "";
+      const { from, to } = monthRange();
+      const { data: rows, error } = await db
+        .from("class_sessions")
+        .select("*")
+        .gte("session_date", from)
+        .lt("session_date", to)
+        .order("session_date", { ascending: false })
+        .order("start_time", { ascending: false });
+      if (error) {
+        $("class-list-error").textContent = errText("讀取失敗", error);
+        return;
+      }
+
+      const body = $("class-body");
+      body.replaceChildren();
+      $("class-empty").hidden = (rows || []).length > 0;
+
+      (rows || []).forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(r.session_date));
+        tr.appendChild(cell(r.start_time.slice(0, 5)));
+        tr.appendChild(cell(STORES[r.store] || "—"));
+        tr.appendChild(cell(r.duration_min + " 分", "num"));
+
+        const td = document.createElement("td");
+        const sel = document.createElement("select");
+        sel.setAttribute("aria-label", "修改狀態");
+        fillOptions(sel, { normal: "正常", cancelled: "取消" });
+        sel.value = r.cancelled ? "cancelled" : "normal";
+        sel.addEventListener("change", async () => {
+          sel.disabled = true;
+          const { error } = await db
+            .from("class_sessions")
+            .update({ cancelled: sel.value === "cancelled" })
+            .eq("id", r.id);
+          sel.disabled = false;
+          $("class-list-error").textContent = error ? errText("修改失敗", error) : "";
+          if (error) await loadClasses();
+          else await loadStats();
+        });
+        td.appendChild(sel);
+        tr.appendChild(td);
+        body.appendChild(tr);
+      });
+    }
+
+    async function addClass() {
+      const date = $("c-date").value;
+      const time = $("c-time").value;
+      if (!date || !time) {
+        $("class-form-error").textContent = "請填寫日期和開始時間。";
+        return;
+      }
+      const btn = $("class-add-btn");
+      btn.disabled = true;
+      $("class-form-error").textContent = "";
+      const { error } = await db.from("class_sessions").insert({
+        session_date: date,
+        start_time: time,
+        duration_min: Number($("c-duration").value),
+        store: $("c-store").value
+      });
+      btn.disabled = false;
+      if (error) {
+        $("class-form-error").textContent = errText("新增失敗", error);
+        return;
+      }
+      $("month").value = date.slice(0, 7);
+      await loadAll();
+    }
+
+    // 下拉選單的選項
+    fillOptions($("f-result"), RESULTS);
+    fillOptions($("f-store"), STORES);
+    fillOptions($("c-store"), STORES);
 
     $("login-btn").addEventListener("click", login);
     $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
@@ -430,7 +646,8 @@
       showLogin();
     });
     $("add-btn").addEventListener("click", addSession);
-    $("month").addEventListener("change", loadSessions);
+    $("class-add-btn").addEventListener("click", addClass);
+    $("month").addEventListener("change", loadAll);
 
     // 重新整理頁面時，若還在登入狀態就直接進入對應畫面
     db.auth.getSession().then(({ data }) => {
