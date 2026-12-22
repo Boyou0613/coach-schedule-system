@@ -107,6 +107,19 @@
   .st-duty { color: var(--ink); }
   .st-off { color: var(--muted); font-weight: 400; }
   @media (prefers-color-scheme: dark) { .st-group { color: #e0b45c; } }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.small { padding: 4px 12px; font-size: .9rem; }
+  .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 8px; }
+  .filters .field { margin: 0; min-width: 150px; }
+  td.actions button + button { margin-left: 6px; }
+  td.actions button.danger { background: var(--danger); color: #fff; }
+  @media (prefers-color-scheme: dark) { td.actions button.danger { color: #1b2629; } }
+  h3 { font-size: 1rem; margin: 20px 0 8px; }
+  .scroll-tall { max-height: 340px; overflow: auto; }
+  .ok { color: var(--accent); font-weight: 600; }
+  ul.plain { margin: 0 0 12px; padding-left: 1.2em; }
+  ul.plain li { margin-bottom: 4px; }
+  input[type="file"] { padding: 7px 10px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -280,12 +293,121 @@
     </div>
   </div>
 
-  <p class="muted" style="margin-top:20px">班表匯入與即時狀態還在建置中。</p>
+  <!-- 主管專用：每週固定團課（可新增、修改、刪除） -->
+  <div id="gc-area" class="panel" hidden>
+    <h2>每週固定團課</h2>
+    <p class="muted">只登記自己教練開的團課，外聘老師不用登記。每週重複，改了之後即時狀態會跟著變。</p>
+    <div class="grid">
+      <div class="field">
+        <label for="gc-coach">教練</label>
+        <select id="gc-coach"></select>
+      </div>
+      <div class="field">
+        <label for="gc-weekday">星期</label>
+        <select id="gc-weekday"></select>
+      </div>
+      <div class="field">
+        <label for="gc-start">開始</label>
+        <input id="gc-start" type="time">
+      </div>
+      <div class="field">
+        <label for="gc-end">結束</label>
+        <input id="gc-end" type="time">
+      </div>
+      <div class="field">
+        <label for="gc-store">店別</label>
+        <select id="gc-store"></select>
+      </div>
+      <div class="field">
+        <label for="gc-name">課名</label>
+        <input id="gc-name" type="text" maxlength="30">
+      </div>
+    </div>
+    <p id="gc-form-error" class="error" role="alert"></p>
+    <div class="btn-row">
+      <button id="gc-save" type="button">新增團課</button>
+      <button id="gc-cancel" type="button" class="quiet" hidden>取消編輯</button>
+    </div>
+
+    <div class="filters">
+      <div class="field">
+        <label for="gc-f-coach">看哪位教練</label>
+        <select id="gc-f-coach"><option value="">全部教練</option></select>
+      </div>
+      <div class="field">
+        <label for="gc-f-weekday">看哪一天</label>
+        <select id="gc-f-weekday"><option value="">每天</option></select>
+      </div>
+    </div>
+    <p id="gc-error" class="error" role="alert"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>星期</th><th>時間</th><th>課名</th><th>教練</th><th>店別</th><th></th></tr>
+        </thead>
+        <tbody id="gc-body"></tbody>
+      </table>
+    </div>
+    <p id="gc-empty" class="empty" hidden>沒有符合的團課。</p>
+  </div>
+
+  <!-- 主管專用：班表匯入 -->
+  <div id="ro-area" class="panel" hidden>
+    <h2>班表匯入</h2>
+    <p class="muted">選月份和班表檔（.xlsx，讀「班表」分頁）。檔案只在這個瀏覽器裡解析，先預覽，確認後才寫入。匯入會取代該月份全部的值班資料。</p>
+    <div class="grid">
+      <div class="field">
+        <label for="ro-month">班表的月份</label>
+        <input id="ro-month" type="month">
+      </div>
+      <div class="field">
+        <label for="ro-file">班表檔</label>
+        <input id="ro-file" type="file" accept=".xlsx">
+      </div>
+    </div>
+    <p id="ro-error" class="error" role="alert"></p>
+    <p id="ro-done" class="ok" role="status"></p>
+
+    <div id="ro-preview" hidden>
+      <p id="ro-summary"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>教練</th><th class="num">上班天數</th><th class="num">休假天數</th><th class="num">手動時間</th><th class="num">看不懂</th></tr>
+          </thead>
+          <tbody id="ro-coach-body"></tbody>
+        </table>
+      </div>
+
+      <div id="ro-notes-wrap" hidden>
+        <h3>需要看一下</h3>
+        <ul id="ro-notes" class="plain"></ul>
+      </div>
+
+      <div id="ro-manual-wrap" hidden>
+        <h3>手動輸入的時間，請確認店別</h3>
+        <p class="muted">只寫時間、沒寫班別代號的班，系統無法確定在哪間店。先依時間是否符合某店的班別推測，推測不出來就用所在區塊的店，可以逐筆修改。</p>
+        <div class="scroll scroll-tall">
+          <table>
+            <thead>
+              <tr><th>日期</th><th>教練</th><th>時間</th><th>店別</th></tr>
+            </thead>
+            <tbody id="ro-manual-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <p class="btn-row" style="margin-top:16px">
+        <button id="ro-import" type="button">匯入</button>
+      </p>
+    </div>
+  </div>
 </div>
 
 <p id="fatal" class="error" role="alert" hidden style="padding:20px"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
   // 這兩個值可以公開：真正的保護來自資料庫的權限規則（RLS），不是把它們藏起來。
   // 絕對不要把 secret / service_role 金鑰放在這個檔案裡。
@@ -300,6 +422,165 @@
     no_show: "未到"
   };
   const STORES = { banqiao: "板橋", nangang: "南港" };
+
+  // ==ROSTER-PARSER-START==
+  // 班表規則（依使用者提供的圖例與說明）
+  // 區塊：肌轉＝板橋一店、肌轉 +＝板橋二店、肌轉 T＝南港。一店與二店的班別時間相同，都記為板橋。
+  const ROSTER_SECTIONS = { "肌轉": "banqiao", "肌轉+": "banqiao", "肌轉T": "nangang" };
+  const SHIFT_TIMES = {
+    banqiao: { G: ["09:00", "17:30"], N: ["13:30", "22:00"], A: ["11:30", "20:00"] },
+    nangang: { G: ["06:50", "15:20"], N: ["11:30", "20:00"] }
+  };
+  const NANGANG_HOLIDAY_G = ["09:50", "18:20"]; // 南港假日的 G
+  const PREFIX_STORE = { "T": "nangang", "二": "banqiao", "一": "banqiao", "—": "banqiao", "―": "banqiao" };
+  const WEEKDAY_CHARS = ["日", "一", "二", "三", "四", "五", "六"]; // 對應 JS 的 getDay()
+  // 只屬於其中一間店的班別時間，用來推測手動時間在哪間店
+  const ONLY_BANQIAO = new Set(["09:00", "17:30", "13:30", "22:00"]);
+  const ONLY_NANGANG = new Set(["06:50", "15:20", "09:50", "18:20", "13:10", "21:40"]);
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const ymd = (y, m, d) => y + "-" + pad2(m) + "-" + pad2(d);
+  const normLabel = (x) => String(x == null ? "" : x).replace(/\s+/g, "").replace(/＋/g, "+").replace(/Ｔ/g, "T").toUpperCase();
+  const normName = (x) => String(x == null ? "" : x).replace(/\s+/g, "");
+
+  function parseClock(str) {
+    if (!/^\d{1,4}$/.test(str)) return null;
+    let h, m;
+    if (str.length <= 2) { h = Number(str); m = 0; }
+    else if (str.length === 3) { h = Number(str[0]); m = Number(str.slice(1)); }
+    else { h = Number(str.slice(0, 2)); m = Number(str.slice(2)); }
+    if (h > 23 || m > 59) return null;
+    return pad2(h) + ":" + pad2(m);
+  }
+
+  // 手動時間在哪間店：起迄時間符合某店獨有的班別時間就推測是那間，否則用所在區塊的店
+  function guessStore(start, end, home) {
+    const hitB = ONLY_BANQIAO.has(start) || ONLY_BANQIAO.has(end);
+    const hitN = ONLY_NANGANG.has(start) || ONLY_NANGANG.has(end);
+    if (hitB && !hitN) return "banqiao";
+    if (hitN && !hitB) return "nangang";
+    return home;
+  }
+
+  function interpretCell(raw, home, isHoliday) {
+    const text = String(raw == null ? "" : raw).trim();
+    if (!text) return { kind: "empty" };
+    const t = text.replace(/[Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    if (/^[●•○◯]+$/.test(t)) return { kind: "off" };
+
+    const m = t.match(/^([T二一—―])?([GNA])$/i);
+    if (m) {
+      const store = m[1] ? PREFIX_STORE[m[1].toUpperCase()] : home;
+      const letter = m[2].toUpperCase();
+      let range = SHIFT_TIMES[store] && SHIFT_TIMES[store][letter];
+      if (store === "nangang" && letter === "G" && isHoliday) range = NANGANG_HOLIDAY_G;
+      if (!range) return { kind: "unknown", text };
+      return { kind: "shift", shifts: [{ start_time: range[0], end_time: range[1], store, manual: false, guessed: false, code: t }] };
+    }
+
+    const parts = t.split(/[\s,，、]+/).filter(Boolean);
+    const out = [];
+    for (const part of parts) {
+      const r = part.match(/^(\d{1,4})[-~–—](\d{1,4})$/);
+      if (!r) return { kind: "unknown", text };
+      const a = parseClock(r[1]);
+      const b = parseClock(r[2]);
+      if (!a || !b || b <= a) return { kind: "unknown", text };
+      const store = guessStore(a, b, home);
+      out.push({ start_time: a, end_time: b, store, manual: true, guessed: store !== home, code: part });
+    }
+    return out.length ? { kind: "shift", shifts: out } : { kind: "unknown", text };
+  }
+
+  // grid[r][c]：r、c 都從 0 開始；第 1 列是日期、第 2 列是星期，第 d 天在第 d 欄
+  function buildShifts({ grid, holidayFlags, year, month, coaches }) {
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const res = { shifts: [], notes: [], skippedRows: [], perCoach: {}, missingCoaches: [], badWeekdays: [] };
+    const byName = {};
+    coaches.forEach((c) => { byName[normName(c.name)] = c; });
+
+    // 檢查：班表第 2 列的星期要和所選月份的日曆一致，避免選錯月份
+    const wdRow = grid[1] || [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const label = String(wdRow[d] == null ? "" : wdRow[d]).trim();
+      if (!label) continue;
+      if (label.indexOf(WEEKDAY_CHARS[new Date(year, month - 1, d).getDay()]) === -1) res.badWeekdays.push(d);
+    }
+
+    let section = null;
+    const seen = {};
+    for (let r = 2; r < grid.length; r++) {
+      const row = grid[r] || [];
+      const label = String(row[0] == null ? "" : row[0]).trim();
+      if (!label) continue;
+      const key = normLabel(label);
+      if (ROSTER_SECTIONS[key]) { section = { label, store: ROSTER_SECTIONS[key] }; continue; }
+      if (/^(板橋|南港)/.test(label)) continue; // 圖例
+      const coach = byName[normName(label)];
+      if (!coach) {
+        const hasContent = row.slice(1, daysInMonth + 1).some((v) => String(v == null ? "" : v).trim());
+        if (hasContent && res.skippedRows.indexOf(label) === -1) res.skippedRows.push(label);
+        continue;
+      }
+      if (!section) {
+        res.notes.push("「" + label + "」上面沒有找到區塊（肌轉、肌轉 +、肌轉 T），這一列已略過。");
+        continue;
+      }
+      if (seen[coach.id]) res.notes.push("「" + label + "」在班表裡出現不只一列，兩列都會匯入。");
+      seen[coach.id] = true;
+
+      const st = res.perCoach[coach.id] || (res.perCoach[coach.id] = { id: coach.id, name: coach.name, work: 0, off: 0, manual: 0, unknown: 0 });
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dow = new Date(year, month - 1, d).getDay();
+        const isHoliday = !!(holidayFlags && holidayFlags[d]) || dow === 0 || dow === 6;
+        const it = interpretCell(row[d], section.store, isHoliday);
+        if (it.kind === "empty") continue;
+        if (it.kind === "off") { st.off++; continue; }
+        if (it.kind === "unknown") {
+          st.unknown++;
+          res.notes.push(coach.name + " " + month + "/" + d + "：看不懂「" + it.text.replace(/\s+/g, " ") + "」，這格不會匯入。");
+          continue;
+        }
+        st.work++;
+        it.shifts.forEach((sh) => {
+          if (sh.manual) st.manual++;
+          res.shifts.push(Object.assign({ coach_id: coach.id, coach_name: coach.name, date: ymd(year, month, d) }, sh));
+        });
+      }
+    }
+    coaches.forEach((c) => { if (!res.perCoach[c.id]) res.missingCoaches.push(c.name); });
+    return res;
+  }
+
+  // 用 ExcelJS 讀「班表」分頁：回傳每格的文字，以及第 2 列有紅底的日期（假日）
+  async function readRosterGrid(arrayBuffer) {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(arrayBuffer);
+    const ws = wb.getWorksheet("班表") || wb.worksheets[0];
+    if (!ws) throw new Error("找不到工作表");
+    const grid = [];
+    const holidayFlags = {};
+    for (let r = 1; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r);
+      const out = [];
+      for (let c = 1; c <= 32; c++) {
+        const cell = row.getCell(c);
+        let v = "";
+        try { v = cell.text; } catch (e) { v = ""; }
+        out.push(v == null ? "" : String(v));
+        if (r === 2 && c >= 2) {
+          const argb = cell.fill && cell.fill.fgColor && cell.fill.fgColor.argb;
+          if (argb && /^[0-9a-f]{8}$/i.test(argb)) {
+            const R = parseInt(argb.slice(2, 4), 16), G = parseInt(argb.slice(4, 6), 16), B = parseInt(argb.slice(6, 8), 16);
+            if (R >= 0xC0 && G <= 0x60 && B <= 0x60) holidayFlags[c - 1] = true;
+          }
+        }
+      }
+      grid.push(out);
+    }
+    return { grid, holidayFlags };
+  }
+  // ==ROSTER-PARSER-END==
 
   const $ = (id) => document.getElementById(id);
   const loginView = $("login-view");
@@ -386,6 +667,9 @@
       $("role-tag").textContent = isManager ? "主管" : "教練";
       $("coach-trial-form").hidden = isManager;
       $("coach-class-area").hidden = isManager;
+      $("gc-area").hidden = !isManager;
+      $("ro-area").hidden = !isManager;
+      if (!$("ro-month").value) $("ro-month").value = todayStr().slice(0, 7);
       $("stats-title").textContent = isManager ? "各教練本月統計" : "我的本月統計";
       $("list-title").textContent = isManager ? "全部教練的體驗課" : "我的體驗課";
       if (!$("month").value) $("month").value = todayStr().slice(0, 7);
@@ -433,7 +717,7 @@
       await Promise.all([
         loadStats(),
         loadSessions(),
-        me.role === "coach" ? loadClasses() : Promise.resolve()
+        me.role === "coach" ? loadClasses() : loadGroupClasses()
       ]);
     }
 
@@ -711,11 +995,367 @@
       await loadAll();
     }
 
+    // ---------- 每週固定團課（主管專用） ----------
+    const WEEKDAYS = { 1: "週一", 2: "週二", 3: "週三", 4: "週四", 5: "週五", 6: "週六", 7: "週日" };
+    let gcCoaches = [];
+    let gcRows = [];
+    let gcEditingId = null;
+    let gcDeleteArmed = null;
+
+    const hhmm = (t) => String(t).slice(0, 5);
+
+    function coachLabel(c) {
+      return c.english_name ? c.name + "（" + c.english_name + "）" : c.name;
+    }
+
+    function addMinutes(hm, mins) {
+      const [h, m] = hm.split(":").map(Number);
+      const t = Math.min(h * 60 + m + mins, 23 * 60 + 59);
+      return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+    }
+
+    function setCoachOptions() {
+      const keepForm = $("gc-coach").value;
+      const keepFilter = $("gc-f-coach").value;
+      $("gc-coach").replaceChildren();
+      $("gc-f-coach").replaceChildren(new Option("全部教練", ""));
+      gcCoaches.forEach((c) => {
+        $("gc-coach").appendChild(new Option(coachLabel(c), c.id));
+        $("gc-f-coach").appendChild(new Option(coachLabel(c), c.id));
+      });
+      if (keepForm) $("gc-coach").value = keepForm;
+      if (keepFilter) $("gc-f-coach").value = keepFilter;
+    }
+
+    async function loadGroupClasses() {
+      $("gc-error").textContent = "";
+      const { data: profs, error: pe } = await db
+        .from("profiles")
+        .select("id, name, english_name, role");
+      if (pe) {
+        $("gc-error").textContent = errText("讀取教練名單失敗", pe);
+        return;
+      }
+      gcCoaches = (profs || [])
+        .filter((p) => p.role === "coach")
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+      setCoachOptions();
+
+      const { data: rows, error } = await db
+        .from("group_classes")
+        .select("*")
+        .order("weekday", { ascending: true })
+        .order("start_time", { ascending: true });
+      if (error) {
+        $("gc-error").textContent = errText("讀取團課失敗", error);
+        return;
+      }
+      gcRows = rows || [];
+      renderGroupClasses();
+    }
+
+    function renderGroupClasses() {
+      const fc = $("gc-f-coach").value;
+      const fw = $("gc-f-weekday").value;
+      const byId = {};
+      gcCoaches.forEach((c) => { byId[c.id] = c; });
+      const body = $("gc-body");
+      body.replaceChildren();
+
+      const list = gcRows.filter((r) =>
+        (!fc || r.coach_id === fc) && (!fw || String(r.weekday) === fw));
+      $("gc-empty").hidden = list.length > 0;
+
+      list.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(WEEKDAYS[r.weekday] || r.weekday));
+        tr.appendChild(cell(hhmm(r.start_time) + "–" + hhmm(r.end_time)));
+        tr.appendChild(cell(r.class_name || "—"));
+        tr.appendChild(cell(byId[r.coach_id] ? coachLabel(byId[r.coach_id]) : "未知教練"));
+        tr.appendChild(cell(STORES[r.store] || "—"));
+
+        const td = document.createElement("td");
+        td.className = "actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "quiet small";
+        edit.textContent = "修改";
+        edit.addEventListener("click", () => startEditGc(r));
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "quiet small";
+        del.textContent = "刪除";
+        del.addEventListener("click", () => deleteGc(r, del));
+        td.appendChild(edit);
+        td.appendChild(del);
+        tr.appendChild(td);
+        body.appendChild(tr);
+      });
+    }
+
+    function resetGcForm() {
+      gcEditingId = null;
+      $("gc-save").textContent = "新增團課";
+      $("gc-cancel").hidden = true;
+      $("gc-form-error").textContent = "";
+      $("gc-name").value = "";
+      // 星期、店別、時間保留，方便連續輸入同一天或同一店的課
+    }
+
+    function startEditGc(r) {
+      gcEditingId = r.id;
+      $("gc-coach").value = r.coach_id;
+      $("gc-weekday").value = String(r.weekday);
+      $("gc-start").value = hhmm(r.start_time);
+      $("gc-end").value = hhmm(r.end_time);
+      $("gc-store").value = r.store;
+      $("gc-name").value = r.class_name || "";
+      $("gc-save").textContent = "儲存變更";
+      $("gc-cancel").hidden = false;
+      $("gc-form-error").textContent = "";
+      $("gc-coach").scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+
+    async function saveGc() {
+      const payload = {
+        coach_id: $("gc-coach").value,
+        weekday: Number($("gc-weekday").value),
+        start_time: $("gc-start").value,
+        end_time: $("gc-end").value,
+        store: $("gc-store").value,
+        class_name: $("gc-name").value.trim() || null
+      };
+      if (!payload.coach_id) {
+        $("gc-form-error").textContent = "請先選教練。若名單是空的，代表還沒有教練帳號。";
+        return;
+      }
+      if (!payload.start_time || !payload.end_time) {
+        $("gc-form-error").textContent = "請填開始和結束時間。";
+        return;
+      }
+      if (payload.end_time <= payload.start_time) {
+        $("gc-form-error").textContent = "結束時間要晚於開始時間。";
+        return;
+      }
+      const btn = $("gc-save");
+      btn.disabled = true;
+      $("gc-form-error").textContent = "";
+
+      const { error } = gcEditingId
+        ? await db.from("group_classes").update(payload).eq("id", gcEditingId)
+        : await db.from("group_classes").insert(payload);
+      btn.disabled = false;
+
+      if (error) {
+        $("gc-form-error").textContent = errText(gcEditingId ? "儲存失敗" : "新增失敗", error);
+        return;
+      }
+      resetGcForm();
+      await Promise.all([loadGroupClasses(), loadStatus()]);
+    }
+
+    // 刪除要按兩次：第一次變成「確定刪除？」，3 秒內再按才會刪
+    async function deleteGc(r, btn) {
+      if (gcDeleteArmed !== r.id) {
+        gcDeleteArmed = r.id;
+        btn.textContent = "確定刪除？";
+        btn.classList.add("danger");
+        btn.classList.remove("quiet");
+        setTimeout(() => {
+          if (gcDeleteArmed === r.id) {
+            gcDeleteArmed = null;
+            btn.textContent = "刪除";
+            btn.classList.remove("danger");
+            btn.classList.add("quiet");
+          }
+        }, 3000);
+        return;
+      }
+      gcDeleteArmed = null;
+      btn.disabled = true;
+      const { error } = await db.from("group_classes").delete().eq("id", r.id);
+      if (error) {
+        btn.disabled = false;
+        $("gc-error").textContent = errText("刪除失敗", error);
+        return;
+      }
+      if (gcEditingId === r.id) resetGcForm();
+      await Promise.all([loadGroupClasses(), loadStatus()]);
+    }
+
+    // ---------- 班表匯入（主管專用） ----------
+    let roPlan = null;
+
+    async function previewRoster() {
+      $("ro-error").textContent = "";
+      $("ro-done").textContent = "";
+      $("ro-preview").hidden = true;
+      roPlan = null;
+      const file = $("ro-file").files[0];
+      if (!file || !$("ro-month").value) return;
+      if (!window.ExcelJS) {
+        $("ro-error").textContent = "無法載入讀取 Excel 的元件，請檢查網路後重新整理。";
+        return;
+      }
+      const [y, m] = $("ro-month").value.split("-").map(Number);
+
+      let parsed;
+      try {
+        parsed = await readRosterGrid(await file.arrayBuffer());
+      } catch (e) {
+        $("ro-error").textContent = "讀取檔案失敗：" + e.message;
+        return;
+      }
+      const { data: profs, error } = await db.from("profiles").select("id, name, role");
+      if (error) {
+        $("ro-error").textContent = errText("讀取教練名單失敗", error);
+        return;
+      }
+      roPlan = buildShifts({
+        grid: parsed.grid,
+        holidayFlags: parsed.holidayFlags,
+        year: y,
+        month: m,
+        coaches: (profs || []).filter((p) => p.role === "coach")
+      });
+      roPlan.year = y;
+      roPlan.month = m;
+      renderRoster();
+    }
+
+    function renderRoster() {
+      const plan = roPlan;
+      const manualCount = plan.shifts.filter((x) => x.manual).length;
+      const unknownCount = Object.values(plan.perCoach).reduce((a, c) => a + c.unknown, 0);
+      const coachCount = Object.keys(plan.perCoach).length;
+      const mismatch = plan.badWeekdays.length > 0;
+
+      $("ro-summary").textContent =
+        "讀到 " + coachCount + " 位教練、" + plan.shifts.length + " 筆班，其中 " + manualCount +
+        " 筆是手動輸入的時間，" + unknownCount + " 格看不懂。";
+
+      const body = $("ro-coach-body");
+      body.replaceChildren();
+      Object.values(plan.perCoach)
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"))
+        .forEach((c) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(cell(c.name));
+          tr.appendChild(cell(c.work, "num"));
+          tr.appendChild(cell(c.off, "num"));
+          tr.appendChild(cell(c.manual, "num"));
+          tr.appendChild(cell(c.unknown, "num"));
+          body.appendChild(tr);
+        });
+
+      // 需要看一下
+      const notes = [];
+      if (mismatch) {
+        notes.push("班表上的星期和 " + plan.year + " 年 " + plan.month + " 月的日曆不一致（第 " +
+          plan.badWeekdays.join("、") + " 天），請確認選對月份。月份對了才能匯入。");
+      }
+      if (plan.missingCoaches.length) {
+        notes.push("這些教練在班表裡找不到，不會有值班資料：" + plan.missingCoaches.join("、") +
+          "。請確認班表上的姓名和教練帳號的姓名完全一樣。");
+      }
+      if (plan.skippedRows.length) {
+        notes.push("這些列沒有對應的教練帳號，已略過：" + plan.skippedRows.slice(0, 15).join("、") +
+          (plan.skippedRows.length > 15 ? " 等" : "") + "。工讀或外聘出現在這裡是正常的。");
+      }
+      plan.notes.forEach((n) => notes.push(n));
+      const ul = $("ro-notes");
+      ul.replaceChildren();
+      notes.slice(0, 40).forEach((n) => {
+        const li = document.createElement("li");
+        li.textContent = n;
+        ul.appendChild(li);
+      });
+      if (notes.length > 40) {
+        const li = document.createElement("li");
+        li.textContent = "還有 " + (notes.length - 40) + " 則沒有列出。";
+        ul.appendChild(li);
+      }
+      $("ro-notes-wrap").hidden = notes.length === 0;
+
+      // 手動時間：逐筆確認店別
+      const mb = $("ro-manual-body");
+      mb.replaceChildren();
+      plan.shifts.forEach((sh) => {
+        if (!sh.manual) return;
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(sh.date.slice(5)));
+        tr.appendChild(cell(sh.coach_name));
+        tr.appendChild(cell(sh.start_time + "–" + sh.end_time));
+        const td = document.createElement("td");
+        const sel = document.createElement("select");
+        sel.setAttribute("aria-label", "店別");
+        fillOptions(sel, STORES);
+        sel.value = sh.store;
+        sel.addEventListener("change", () => { sh.store = sel.value; });
+        td.appendChild(sel);
+        if (sh.guessed) {
+          const tag = document.createElement("span");
+          tag.className = "muted";
+          tag.textContent = "　依時間推測";
+          td.appendChild(tag);
+        }
+        tr.appendChild(td);
+        mb.appendChild(tr);
+      });
+      $("ro-manual-wrap").hidden = manualCount === 0;
+
+      $("ro-import").textContent = "匯入，並取代 " + plan.year + " 年 " + plan.month + " 月的值班資料";
+      $("ro-import").disabled = mismatch || plan.shifts.length === 0;
+      $("ro-preview").hidden = false;
+    }
+
+    async function importRoster() {
+      if (!roPlan || roPlan.badWeekdays.length || !roPlan.shifts.length) return;
+      const y = roPlan.year, m = roPlan.month;
+      const from = ymd(y, m, 1);
+      const to = m === 12 ? ymd(y + 1, 1, 1) : ymd(y, m + 1, 1);
+      const rows = roPlan.shifts.map((x) => ({
+        coach_id: x.coach_id,
+        shift_date: x.date,
+        start_time: x.start_time,
+        end_time: x.end_time,
+        store: x.store
+      }));
+      const btn = $("ro-import");
+      btn.disabled = true;
+      $("ro-error").textContent = "";
+      $("ro-done").textContent = "";
+
+      // 刪除舊資料和寫入新資料在資料庫裡是同一次交易：失敗時舊資料原封不動
+      const { data, error } = await db.rpc("replace_shifts", { p_from: from, p_to: to, p_rows: rows });
+      btn.disabled = false;
+      if (error) {
+        $("ro-error").textContent = errText("匯入失敗", error);
+        return;
+      }
+      $("ro-done").textContent = "已匯入 " + data + " 筆值班，並取代了 " + y + " 年 " + m + " 月原有的資料。";
+      await loadStatus();
+    }
+
     // 下拉選單的選項
     fillOptions($("f-result"), RESULTS);
     fillOptions($("f-store"), STORES);
     fillOptions($("c-store"), STORES);
     fillOptions($("status-store"), STORES);
+    fillOptions($("gc-store"), STORES);
+    fillOptions($("gc-weekday"), WEEKDAYS);
+    fillOptions($("gc-f-weekday"), WEEKDAYS);
+    $("gc-start").addEventListener("change", () => {
+      const st = $("gc-start").value;
+      if (st && (!$("gc-end").value || $("gc-end").value <= st)) $("gc-end").value = addMinutes(st, 60);
+    });
+    $("gc-save").addEventListener("click", saveGc);
+    $("gc-cancel").addEventListener("click", resetGcForm);
+    $("ro-month").addEventListener("change", previewRoster);
+    $("ro-file").addEventListener("change", previewRoster);
+    $("ro-import").addEventListener("click", importRoster);
+    $("gc-f-coach").addEventListener("change", renderGroupClasses);
+    $("gc-f-weekday").addEventListener("change", renderGroupClasses);
     $("status-store").addEventListener("change", renderStatus);
     $("status-refresh").addEventListener("click", loadStatus);
 
