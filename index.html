@@ -188,7 +188,7 @@
 
       if (error) {
         await db.auth.signOut();
-        showLogin("讀取角色失敗，請稍後再試。");
+        showLogin("讀取角色失敗（" + (error.code || "無代碼") + "）：" + error.message);
         return;
       }
       if (!data) {
