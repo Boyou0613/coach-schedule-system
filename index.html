@@ -98,6 +98,15 @@
   td.num, th.num { text-align: right; }
   td select { padding: 5px 8px; min-width: 96px; }
   .empty { padding: 16px 0 4px; color: var(--muted); }
+  .status-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .status-tools { display: flex; gap: 8px; align-items: center; }
+  .status-tools select { width: auto; }
+  .st { font-weight: 600; }
+  .st-group { color: #8a5a00; }
+  .st-class { color: var(--accent); }
+  .st-duty { color: var(--ink); }
+  .st-off { color: var(--muted); font-weight: 400; }
+  @media (prefers-color-scheme: dark) { .st-group { color: #e0b45c; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -129,6 +138,29 @@
       <span id="role-tag" class="role-tag"></span>
     </div>
     <button id="logout-btn" type="button" class="quiet">登出</button>
+  </div>
+
+  <!-- 共用：即時狀態。教練與主管看到相同內容。 -->
+  <div class="panel">
+    <div class="status-head">
+      <h2 style="margin:0">即時狀態</h2>
+      <div class="status-tools">
+        <select id="status-store" aria-label="依店別篩選">
+          <option value="">全部店別</option>
+        </select>
+        <button id="status-refresh" type="button" class="quiet">重新整理</button>
+      </div>
+    </div>
+    <p id="status-error" class="error" role="alert"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>教練</th><th>狀態</th><th>店別</th><th>到幾點</th></tr>
+        </thead>
+        <tbody id="status-body"></tbody>
+      </table>
+    </div>
+    <p id="status-time" class="muted" style="margin:12px 0 0;font-size:.9rem"></p>
   </div>
 
   <div class="month-bar">
@@ -320,6 +352,9 @@
 
     function showLogin(message) {
       me = null;
+      clearInterval(statusTimer);
+      statusRows = [];
+      $("status-body").replaceChildren();
       appView.hidden = true;
       loginView.hidden = false;
       $("login-error").textContent = message || "";
@@ -359,7 +394,9 @@
 
       loginView.hidden = true;
       appView.hidden = false;
-      await loadAll();
+      clearInterval(statusTimer);
+      statusTimer = setInterval(loadStatus, 60000);
+      await Promise.all([loadAll(), loadStatus()]);
     }
 
     async function login() {
@@ -398,6 +435,46 @@
         loadSessions(),
         me.role === "coach" ? loadClasses() : Promise.resolve()
       ]);
+    }
+
+    // ---------- 即時狀態（資料庫函式算好，教練與主管看到相同內容） ----------
+    const STATUS_LABELS = { group: "團課中", class: "上課中", duty: "值班中", off: "不在班" };
+    let statusRows = [];
+    let statusTimer = null;
+
+    async function loadStatus() {
+      if (!me) return;
+      const { data, error } = await db.rpc("coach_status_now");
+      if (error) {
+        $("status-error").textContent = errText("讀取即時狀態失敗", error);
+        return;
+      }
+      $("status-error").textContent = "";
+      statusRows = data || [];
+      renderStatus();
+      const now = new Date();
+      $("status-time").textContent =
+        "更新時間 " + String(now.getHours()).padStart(2, "0") + ":" +
+        String(now.getMinutes()).padStart(2, "0") + "，每分鐘自動更新。";
+    }
+
+    function renderStatus() {
+      const filter = $("status-store").value;
+      const body = $("status-body");
+      body.replaceChildren();
+      statusRows
+        .filter((r) => !filter || r.store === filter)
+        .forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(cell(r.coach_name));
+          const td = document.createElement("td");
+          td.textContent = STATUS_LABELS[r.status] || r.status;
+          td.className = "st st-" + r.status;
+          tr.appendChild(td);
+          tr.appendChild(cell(r.status === "off" ? "—" : (STORES[r.store] || "—")));
+          tr.appendChild(cell(r.status === "off" ? "—" : String(r.until_time).slice(0, 5)));
+          body.appendChild(tr);
+        });
     }
 
     // ---------- 統計（由資料庫的視圖算好） ----------
@@ -638,6 +715,9 @@
     fillOptions($("f-result"), RESULTS);
     fillOptions($("f-store"), STORES);
     fillOptions($("c-store"), STORES);
+    fillOptions($("status-store"), STORES);
+    $("status-store").addEventListener("change", renderStatus);
+    $("status-refresh").addEventListener("click", loadStatus);
 
     $("login-btn").addEventListener("click", login);
     $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
