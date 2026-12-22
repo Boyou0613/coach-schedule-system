@@ -106,7 +106,8 @@
   .st-class { color: var(--accent); }
   .st-duty { color: var(--ink); }
   .st-off { color: var(--muted); font-weight: 400; }
-  @media (prefers-color-scheme: dark) { .st-group { color: #e0b45c; } }
+  .st-event { color: #8a3b7a; }
+  @media (prefers-color-scheme: dark) { .st-group { color: #e0b45c; } .st-event { color: #d88ac4; } }
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
   button.small { padding: 4px 12px; font-size: .9rem; }
   .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 8px; }
@@ -384,6 +385,19 @@
         <ul id="ro-notes" class="plain"></ul>
       </div>
 
+      <div id="ro-events-wrap" hidden>
+        <h3>內訓、會議等活動</h3>
+        <p class="muted">活動寫在班表的黃色格，時間在它下面那一格。只有「活動時段內有上班」的同區塊教練會顯示成該活動，請確認參加者對不對。</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>日期</th><th>活動</th><th>時間</th><th>店別</th><th>參加者</th></tr>
+            </thead>
+            <tbody id="ro-events-body"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div id="ro-manual-wrap" hidden>
         <h3>手動輸入的時間，請確認店別</h3>
         <p class="muted">只寫時間、沒寫班別代號的班，系統無法確定在哪間店。先依時間是否符合某店的班別推測，推測不出來就用所在區塊的店，可以逐筆修改。</p>
@@ -495,7 +509,7 @@
   // grid[r][c]：r、c 都從 0 開始；第 1 列是日期、第 2 列是星期，第 d 天在第 d 欄
   function buildShifts({ grid, holidayFlags, year, month, coaches }) {
     const daysInMonth = new Date(year, month, 0).getDate();
-    const res = { shifts: [], notes: [], skippedRows: [], perCoach: {}, missingCoaches: [], badWeekdays: [] };
+    const res = { shifts: [], events: [], notes: [], skippedRows: [], perCoach: {}, missingCoaches: [], badWeekdays: [] };
     const byName = {};
     coaches.forEach((c) => { byName[normName(c.name)] = c; });
 
@@ -509,13 +523,41 @@
 
     let section = null;
     const seen = {};
+    const sectionCoaches = {};
+    const events = [];
+    const unpaired = [];
+    const timeRange = /^(\d{1,4})[-~–—](\d{1,4})$/;
+    const cellText = (r, c) => String((grid[r] && grid[r][c]) == null ? "" : grid[r][c]).trim();
+    const blankOrLegend = (r) => {
+      const l = cellText(r, 0);
+      return !l || /^(板橋|南港)/.test(l);
+    };
+    // 活動：黃色格寫活動名稱，時間在正下方那一格。下一列必須是空白或圖例列，避免把教練的手動時間誤當成活動時間。
+    const scanEventRow = (r, sec) => {
+      for (let d = 1; d <= daysInMonth; d++) {
+        const name = cellText(r, d).replace(/\s+/g, " ");
+        if (!name || timeRange.test(name) || /^[●•○◯]+$/.test(name)) continue;
+        const rec = { section: sec.label, store: sec.store, day: d, date: ymd(year, month, d), name };
+        const mm = blankOrLegend(r + 1) ? cellText(r + 1, d).match(timeRange) : null;
+        const a = mm && parseClock(mm[1]);
+        const b = mm && parseClock(mm[2]);
+        if (a && b && b > a) { rec.start_time = a; rec.end_time = b; events.push(rec); }
+        else unpaired.push(rec);
+      }
+    };
     for (let r = 2; r < grid.length; r++) {
       const row = grid[r] || [];
       const label = String(row[0] == null ? "" : row[0]).trim();
-      if (!label) continue;
       const key = normLabel(label);
-      if (ROSTER_SECTIONS[key]) { section = { label, store: ROSTER_SECTIONS[key] }; continue; }
-      if (/^(板橋|南港)/.test(label)) continue; // 圖例
+      if (label && ROSTER_SECTIONS[key]) {
+        section = { label, store: ROSTER_SECTIONS[key] };
+        scanEventRow(r, section);
+        continue;
+      }
+      if (!label || /^(板橋|南港)/.test(label)) { // 空白列或圖例列：可能是活動
+        if (section) scanEventRow(r, section);
+        continue;
+      }
       const coach = byName[normName(label)];
       if (!coach) {
         const hasContent = row.slice(1, daysInMonth + 1).some((v) => String(v == null ? "" : v).trim());
@@ -528,6 +570,8 @@
       }
       if (seen[coach.id]) res.notes.push("「" + label + "」在班表裡出現不只一列，兩列都會匯入。");
       seen[coach.id] = true;
+      const members = sectionCoaches[section.label] || (sectionCoaches[section.label] = []);
+      if (!members.some((x) => x.id === coach.id)) members.push({ id: coach.id, name: coach.name });
 
       const st = res.perCoach[coach.id] || (res.perCoach[coach.id] = { id: coach.id, name: coach.name, work: 0, off: 0, manual: 0, unknown: 0 });
       for (let d = 1; d <= daysInMonth; d++) {
@@ -548,6 +592,26 @@
         });
       }
     }
+    // 活動的參加者：同區塊、當天有班、而且班的時間和活動時段有重疊
+    const shiftsByCoachDate = {};
+    res.shifts.forEach((x) => {
+      const k = x.coach_id + "|" + x.date;
+      (shiftsByCoachDate[k] || (shiftsByCoachDate[k] = [])).push(x);
+    });
+    events.forEach((ev) => {
+      ev.attendees = [];
+      (sectionCoaches[ev.section] || []).forEach((c) => {
+        const list = shiftsByCoachDate[c.id + "|" + ev.date] || [];
+        if (list.some((x) => x.start_time < ev.end_time && x.end_time > ev.start_time)) ev.attendees.push({ id: c.id, name: c.name });
+      });
+    });
+    // 沒有時間的活動：同區塊同一天已經有帶時間的活動就不重複提醒（班表上方的黃色格常是重複標示）
+    unpaired.forEach((u) => {
+      if (events.some((e) => e.section === u.section && e.day === u.day)) return;
+      res.notes.push(month + "/" + u.day + " " + u.section + "「" + u.name + "」沒有寫時間，沒有匯入。");
+    });
+    res.events = events.sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+
     coaches.forEach((c) => { if (!res.perCoach[c.id]) res.missingCoaches.push(c.name); });
     return res;
   }
@@ -723,6 +787,11 @@
 
     // ---------- 即時狀態（資料庫函式算好，教練與主管看到相同內容） ----------
     const STATUS_LABELS = { group: "團課中", class: "上課中", duty: "值班中", off: "不在班" };
+    function statusText(r) {
+      if (r.status === "event") return (r.detail || "活動") + "中";
+      if (r.status === "group" && r.detail) return "團課中（" + r.detail + "）";
+      return STATUS_LABELS[r.status] || r.status;
+    }
     let statusRows = [];
     let statusTimer = null;
 
@@ -752,7 +821,7 @@
           const tr = document.createElement("tr");
           tr.appendChild(cell(r.coach_name));
           const td = document.createElement("td");
-          td.textContent = STATUS_LABELS[r.status] || r.status;
+          td.textContent = statusText(r);
           td.className = "st st-" + r.status;
           tr.appendChild(td);
           tr.appendChild(cell(r.status === "off" ? "—" : (STORES[r.store] || "—")));
@@ -1232,7 +1301,7 @@
 
       $("ro-summary").textContent =
         "讀到 " + coachCount + " 位教練、" + plan.shifts.length + " 筆班，其中 " + manualCount +
-        " 筆是手動輸入的時間，" + unknownCount + " 格看不懂。";
+        " 筆是手動輸入的時間，" + unknownCount + " 格看不懂；另外有 " + plan.events.length + " 筆內訓、會議等活動。";
 
       const body = $("ro-coach-body");
       body.replaceChildren();
@@ -1277,6 +1346,22 @@
       }
       $("ro-notes-wrap").hidden = notes.length === 0;
 
+      // 活動
+      const eb = $("ro-events-body");
+      eb.replaceChildren();
+      plan.events.forEach((ev) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(ev.date.slice(5)));
+        tr.appendChild(cell(ev.name));
+        tr.appendChild(cell(ev.start_time + "–" + ev.end_time));
+        tr.appendChild(cell(STORES[ev.store] || ev.store));
+        tr.appendChild(cell(ev.attendees.length
+          ? ev.attendees.map((a) => a.name).join("、")
+          : "（當天沒有人在班，不會匯入）"));
+        eb.appendChild(tr);
+      });
+      $("ro-events-wrap").hidden = plan.events.length === 0;
+
       // 手動時間：逐筆確認店別
       const mb = $("ro-manual-body");
       mb.replaceChildren();
@@ -1319,8 +1404,25 @@
         shift_date: x.date,
         start_time: x.start_time,
         end_time: x.end_time,
-        store: x.store
+        store: x.store,
+        kind: "duty",
+        title: null
       }));
+      let eventCount = 0;
+      roPlan.events.forEach((ev) => {
+        ev.attendees.forEach((a) => {
+          rows.push({
+            coach_id: a.id,
+            shift_date: ev.date,
+            start_time: ev.start_time,
+            end_time: ev.end_time,
+            store: ev.store,
+            kind: "event",
+            title: ev.name
+          });
+          eventCount++;
+        });
+      });
       const btn = $("ro-import");
       btn.disabled = true;
       $("ro-error").textContent = "";
@@ -1333,7 +1435,8 @@
         $("ro-error").textContent = errText("匯入失敗", error);
         return;
       }
-      $("ro-done").textContent = "已匯入 " + data + " 筆值班，並取代了 " + y + " 年 " + m + " 月原有的資料。";
+      $("ro-done").textContent = "已匯入 " + data + " 筆（值班 " + (data - eventCount) + " 筆、活動 " + eventCount +
+        " 筆），並取代了 " + y + " 年 " + m + " 月原有的資料。";
       await loadStatus();
     }
 
