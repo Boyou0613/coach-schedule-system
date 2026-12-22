@@ -104,10 +104,19 @@
   .st { font-weight: 600; }
   .st-group { color: #8a5a00; }
   .st-class { color: var(--accent); }
-  .st-duty { color: var(--ink); }
+  .st-duty { color: #2e7d32; }
   .st-off { color: var(--muted); font-weight: 400; }
   .st-event { color: #8a3b7a; }
-  @media (prefers-color-scheme: dark) { .st-group { color: #e0b45c; } .st-event { color: #d88ac4; } }
+  .dot { display: inline-block; width: .65em; height: .65em; border-radius: 50%; margin-right: .5em; background: var(--muted); }
+  .dot-duty { background: #2e7d32; }
+  .dot-class { background: var(--accent); }
+  .dot-group { background: #c77d00; }
+  .dot-event { background: #8a3b7a; }
+  .dot-off { background: transparent; border: 1px solid var(--muted); }
+  @media (prefers-color-scheme: dark) {
+    .st-group { color: #e0b45c; } .st-event { color: #d88ac4; } .st-duty { color: #7bd88f; }
+    .dot-duty { background: #7bd88f; } .dot-group { background: #e0b45c; } .dot-event { background: #d88ac4; }
+  }
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
   button.small { padding: 4px 12px; font-size: .9rem; }
   .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 8px; }
@@ -166,6 +175,7 @@
       </div>
     </div>
     <p id="status-error" class="error" role="alert"></p>
+    <p id="status-summary" style="margin:0 0 12px;font-weight:600"></p>
     <div class="scroll">
       <table>
         <thead>
@@ -387,7 +397,7 @@
 
       <div id="ro-events-wrap" hidden>
         <h3>內訓、會議等活動</h3>
-        <p class="muted">活動寫在班表的黃色格，時間在它下面那一格。只有「活動時段內有上班」的同區塊教練會顯示成該活動，請確認參加者對不對。</p>
+        <p class="muted">活動寫在班表的黃色格，時間在它下面那一格。活動時段內，在該店有上班的教練都會顯示成該活動（板橋的活動，一店和二店有上班的人都算）。如果你修改了下面手動時間的店別，參加者會跟著更新。</p>
         <div class="scroll">
           <table>
             <thead>
@@ -476,6 +486,19 @@
     return home;
   }
 
+  // 活動的參加者：活動當天、活動時段內，在「活動所在的店」有上班的教練（板橋的活動，一店和二店有上班的人都算）
+  function attendeesFor(ev, shifts) {
+    const seen = {};
+    const out = [];
+    shifts.forEach((x) => {
+      if (x.date === ev.date && x.store === ev.store && x.start_time < ev.end_time && x.end_time > ev.start_time && !seen[x.coach_id]) {
+        seen[x.coach_id] = true;
+        out.push({ id: x.coach_id, name: x.coach_name });
+      }
+    });
+    return out.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+  }
+
   function interpretCell(raw, home, isHoliday) {
     const text = String(raw == null ? "" : raw).trim();
     if (!text) return { kind: "empty" };
@@ -523,7 +546,6 @@
 
     let section = null;
     const seen = {};
-    const sectionCoaches = {};
     const events = [];
     const unpaired = [];
     const timeRange = /^(\d{1,4})[-~–—](\d{1,4})$/;
@@ -570,8 +592,6 @@
       }
       if (seen[coach.id]) res.notes.push("「" + label + "」在班表裡出現不只一列，兩列都會匯入。");
       seen[coach.id] = true;
-      const members = sectionCoaches[section.label] || (sectionCoaches[section.label] = []);
-      if (!members.some((x) => x.id === coach.id)) members.push({ id: coach.id, name: coach.name });
 
       const st = res.perCoach[coach.id] || (res.perCoach[coach.id] = { id: coach.id, name: coach.name, work: 0, off: 0, manual: 0, unknown: 0 });
       for (let d = 1; d <= daysInMonth; d++) {
@@ -592,19 +612,7 @@
         });
       }
     }
-    // 活動的參加者：同區塊、當天有班、而且班的時間和活動時段有重疊
-    const shiftsByCoachDate = {};
-    res.shifts.forEach((x) => {
-      const k = x.coach_id + "|" + x.date;
-      (shiftsByCoachDate[k] || (shiftsByCoachDate[k] = [])).push(x);
-    });
-    events.forEach((ev) => {
-      ev.attendees = [];
-      (sectionCoaches[ev.section] || []).forEach((c) => {
-        const list = shiftsByCoachDate[c.id + "|" + ev.date] || [];
-        if (list.some((x) => x.start_time < ev.end_time && x.end_time > ev.start_time)) ev.attendees.push({ id: c.id, name: c.name });
-      });
-    });
+    events.forEach((ev) => { ev.attendees = attendeesFor(ev, res.shifts); });
     // 沒有時間的活動：同區塊同一天已經有帶時間的活動就不重複提醒（班表上方的黃色格常是重複標示）
     unpaired.forEach((u) => {
       if (events.some((e) => e.section === u.section && e.day === u.day)) return;
@@ -805,27 +813,52 @@
       $("status-error").textContent = "";
       statusRows = data || [];
       renderStatus();
-      const now = new Date();
-      $("status-time").textContent =
-        "更新時間 " + String(now.getHours()).padStart(2, "0") + ":" +
-        String(now.getMinutes()).padStart(2, "0") + "，每分鐘自動更新。";
+      const stamp = new Date().toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false });
+      $("status-time").textContent = "已更新（台北時間 " + stamp + "），每分鐘自動更新。";
     }
+
+    const STATUS_ORDER = { group: 1, class: 2, event: 3, duty: 4, off: 5 };
 
     function renderStatus() {
       const filter = $("status-store").value;
       const body = $("status-body");
       body.replaceChildren();
+
+      // 摘要：一眼看出現在幾個人在班、各在哪間店
+      const working = statusRows.filter((r) => r.status !== "off");
+      const inBanqiao = working.filter((r) => r.store === "banqiao").length;
+      const inNangang = working.filter((r) => r.store === "nangang").length;
+      if (!statusRows.length) {
+        $("status-summary").textContent = "還沒有教練帳號。";
+      } else if (!working.length) {
+        $("status-summary").textContent = "目前沒有人在班。";
+      } else {
+        $("status-summary").textContent = "目前在班 " + working.length + " 人（板橋 " + inBanqiao +
+          "、南港 " + inNangang + "），不在班 " + (statusRows.length - working.length) + " 人。";
+      }
+
+      // 在班的排前面，再依名字排
       statusRows
         .filter((r) => !filter || r.store === filter)
+        .slice()
+        .sort((x, y) =>
+          (STATUS_ORDER[x.status] || 9) - (STATUS_ORDER[y.status] || 9) ||
+          String(x.coach_name).localeCompare(String(y.coach_name), "zh-Hant"))
         .forEach((r) => {
           const tr = document.createElement("tr");
           tr.appendChild(cell(r.coach_name));
+
           const td = document.createElement("td");
-          td.textContent = statusText(r);
           td.className = "st st-" + r.status;
+          const dot = document.createElement("span");
+          dot.className = "dot dot-" + r.status;
+          dot.setAttribute("aria-hidden", "true");
+          td.appendChild(dot);
+          td.appendChild(document.createTextNode(statusText(r)));
           tr.appendChild(td);
+
           tr.appendChild(cell(r.status === "off" ? "—" : (STORES[r.store] || "—")));
-          tr.appendChild(cell(r.status === "off" ? "—" : String(r.until_time).slice(0, 5)));
+          tr.appendChild(cell(r.status === "off" || !r.until_time ? "—" : String(r.until_time).slice(0, 5)));
           body.appendChild(tr);
         });
     }
@@ -1292,6 +1325,26 @@
       renderRoster();
     }
 
+    // 活動表：參加者依目前的班（含手動修改過的店別）重新計算
+    function renderRosterEvents() {
+      const plan = roPlan;
+      plan.events.forEach((ev) => { ev.attendees = attendeesFor(ev, plan.shifts); });
+      const eb = $("ro-events-body");
+      eb.replaceChildren();
+      plan.events.forEach((ev) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(ev.date.slice(5)));
+        tr.appendChild(cell(ev.name));
+        tr.appendChild(cell(ev.start_time + "–" + ev.end_time));
+        tr.appendChild(cell(STORES[ev.store] || ev.store));
+        tr.appendChild(cell(ev.attendees.length
+          ? ev.attendees.map((a) => a.name).join("、")
+          : "（當天這個時段沒有人在這間店上班，不會匯入）"));
+        eb.appendChild(tr);
+      });
+      $("ro-events-wrap").hidden = plan.events.length === 0;
+    }
+
     function renderRoster() {
       const plan = roPlan;
       const manualCount = plan.shifts.filter((x) => x.manual).length;
@@ -1346,21 +1399,7 @@
       }
       $("ro-notes-wrap").hidden = notes.length === 0;
 
-      // 活動
-      const eb = $("ro-events-body");
-      eb.replaceChildren();
-      plan.events.forEach((ev) => {
-        const tr = document.createElement("tr");
-        tr.appendChild(cell(ev.date.slice(5)));
-        tr.appendChild(cell(ev.name));
-        tr.appendChild(cell(ev.start_time + "–" + ev.end_time));
-        tr.appendChild(cell(STORES[ev.store] || ev.store));
-        tr.appendChild(cell(ev.attendees.length
-          ? ev.attendees.map((a) => a.name).join("、")
-          : "（當天沒有人在班，不會匯入）"));
-        eb.appendChild(tr);
-      });
-      $("ro-events-wrap").hidden = plan.events.length === 0;
+      renderRosterEvents();
 
       // 手動時間：逐筆確認店別
       const mb = $("ro-manual-body");
@@ -1376,7 +1415,7 @@
         sel.setAttribute("aria-label", "店別");
         fillOptions(sel, STORES);
         sel.value = sh.store;
-        sel.addEventListener("change", () => { sh.store = sel.value; });
+        sel.addEventListener("change", () => { sh.store = sel.value; renderRosterEvents(); });
         td.appendChild(sel);
         if (sh.guessed) {
           const tag = document.createElement("span");
@@ -1410,6 +1449,7 @@
       }));
       let eventCount = 0;
       roPlan.events.forEach((ev) => {
+        ev.attendees = attendeesFor(ev, roPlan.shifts);
         ev.attendees.forEach((a) => {
           rows.push({
             coach_id: a.id,
@@ -1460,7 +1500,14 @@
     $("gc-f-coach").addEventListener("change", renderGroupClasses);
     $("gc-f-weekday").addEventListener("change", renderGroupClasses);
     $("status-store").addEventListener("change", renderStatus);
-    $("status-refresh").addEventListener("click", loadStatus);
+    $("status-refresh").addEventListener("click", async () => {
+      const btn = $("status-refresh");
+      btn.disabled = true;
+      btn.textContent = "更新中…";
+      await loadStatus();
+      btn.disabled = false;
+      btn.textContent = "重新整理";
+    });
 
     $("login-btn").addEventListener("click", login);
     $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
